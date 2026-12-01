@@ -183,14 +183,47 @@ def month_url(kept: dict, year: int, month: int) -> str:
     return "?" + urlencode({**kept, "month": month, "year": year})
 
 
-def compute_monthly_due(dues, no_of_months: int) -> float:
+def sum_contributions(dues, due_period: DuePeriod) -> float:
     """
-    Compute the total monthly due for a given financial year and no of months
-    since the financial year started.
+    Sum the contribution amounts of the given due period.
     """
-    dues = dues.aggregate(total_due=Sum("amount"))
-    total_due = dues["total_due"] or 0
-    return total_due * no_of_months
+    return (
+        dues.filter(due_period=due_period.value).aggregate(total=Sum("amount"))["total"]
+        or 0
+    )
+
+
+def compute_contribution_due(dues, no_of_months: int) -> float:
+    """
+    Compute the total contribution due over the first `no_of_months` months of a
+    financial year. Each period's contribution falls due at the start of the
+    period: monthly every month, quarterly every 3 months and yearly every 12
+    months, all counted from the financial year start.
+    """
+    if no_of_months < 1:
+        return 0
+    quarters = -(-no_of_months // 3)
+    years = -(-no_of_months // 12)
+    return (
+        sum_contributions(dues, DuePeriod.MONTHLY) * no_of_months
+        + sum_contributions(dues, DuePeriod.QUARTERLY) * quarters
+        + sum_contributions(dues, DuePeriod.YEARLY) * years
+    )
+
+
+def compute_contribution_due_in_month(dues, month_number: int) -> float:
+    """
+    Compute the contribution falling due in the month at position `month_number`
+    (1 = first month of the financial year).
+    """
+    if month_number < 1:
+        return 0
+    due = sum_contributions(dues, DuePeriod.MONTHLY)
+    if (month_number - 1) % 3 == 0:
+        due += sum_contributions(dues, DuePeriod.QUARTERLY)
+    if (month_number - 1) % 12 == 0:
+        due += sum_contributions(dues, DuePeriod.YEARLY)
+    return due
 
 
 def calculate_due_for_selected_month(
@@ -200,16 +233,24 @@ def calculate_due_for_selected_month(
 ) -> float:
     """
     Calculate what falls due for the participant in the selected month only:
-    the monthly contributions plus individual dues dated within that month.
+    the contributions falling due that month plus individual dues dated within
+    that month.
     """
-    monthly_dues = compute_monthly_due(dues, 1)
+    start = participant.financial_year.start_date
+    month_number = (
+        (selected_month_obj.year - start.year) * 12
+        + selected_month_obj.month
+        - start.month
+        + 1
+    )
+    contributions = compute_contribution_due_in_month(dues, month_number)
     individual_dues = IndividualDue.objects.filter(
         financial_year=participant.financial_year,
         club_member=participant.club_member,
         due_date__year=selected_month_obj.year,
         due_date__month=selected_month_obj.month,
     ).aggregate(total_individual_due=Sum("amount"))
-    return monthly_dues + (individual_dues["total_individual_due"] or 0)
+    return contributions + (individual_dues["total_individual_due"] or 0)
 
 
 def calculate_cumulative_due_up_to_selected_month(
@@ -221,13 +262,13 @@ def calculate_cumulative_due_up_to_selected_month(
     """
     Calculate the due for given participant, includes all months upto current month.
     """
-    monthly_dues = compute_monthly_due(dues, no_of_months)
+    contributions = compute_contribution_due(dues, no_of_months)
     individual_dues = IndividualDue.objects.filter(
         financial_year=participant.financial_year,
         club_member=participant.club_member,
         due_date__lte=get_month_end(selected_month_obj),
     ).aggregate(total_individual_due=Sum("amount"))
-    return monthly_dues + (individual_dues["total_individual_due"] or 0)
+    return contributions + (individual_dues["total_individual_due"] or 0)
 
 
 class FinancialReportBaseView(LoginRequiredMixin, View):
@@ -300,8 +341,7 @@ class FinancialReportBaseView(LoginRequiredMixin, View):
             date(selected_year, selected_month, 1), financial_year
         )
         applicable_dues = FinancialYearContribution.objects.filter(
-            financial_year=financial_year,
-            due_period=DuePeriod.MONTHLY.value,
+            financial_year=financial_year
         )
         participants = FinancialYearParticipant.objects.filter(
             financial_year=financial_year
@@ -751,11 +791,11 @@ class SendMonthlyReportEmailsView(LoginRequiredMixin, View):
         no_of_months = FinancialReportBaseView().get_no_of_months(
             report_month, financial_year
         )
-        monthly_due = (
-            FinancialYearContribution.objects.filter(
-                financial_year=financial_year, due_period=DuePeriod.MONTHLY.value
-            ).aggregate(total=Sum("amount"))["total"]
-            or zero
+        contribution_due = Decimal(
+            compute_contribution_due(
+                FinancialYearContribution.objects.filter(financial_year=financial_year),
+                no_of_months,
+            )
         )
         individual_due = self.totals_by_member(
             IndividualDue.objects.filter(
@@ -765,7 +805,7 @@ class SendMonthlyReportEmailsView(LoginRequiredMixin, View):
             "amount",
         )
         return {
-            p.club_member_id: monthly_due * no_of_months
+            p.club_member_id: contribution_due
             + individual_due.get(p.club_member_id, zero)
             for p in participants
         }
