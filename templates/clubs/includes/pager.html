@@ -1,0 +1,101 @@
+{# Pager for the report pages. Needs `pg` (the view's pagination dict) and `noun`. #}
+{% with page_obj=pg.page_obj %}
+    <div class="si-pager">
+        <div class="si-pager-info">
+            <span>
+                {% if page_obj.paginator.count %}
+                    Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} {{ noun }}{{ page_obj.paginator.count|pluralize }}
+                {% else %}
+                    Showing 0 {{ noun }}s
+                {% endif %}
+            </span>
+            <form method="get" class="si-pager-size">
+                {% for name, value in pg.hidden_params.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                <label for="pagerPerPage" class="mb-0">Rows per page</label>
+                <select id="pagerPerPage"
+                        class="form-select"
+                        name="per_page"
+                        onchange="this.form.submit()">
+                    {% for size in pg.page_sizes %}
+                        <option value="{{ size }}" {% if size == pg.per_page %}selected{% endif %}>{{ size }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+        {% if page_obj.paginator.num_pages > 1 %}
+            <nav class="si-pager-btns" aria-label="Pagination">
+                {% if page_obj.has_previous %}
+                    <a class="si-pg si-pg-step"
+                       href="?{{ pg.query_string }}&amp;page={{ page_obj.previous_page_number }}"
+                       aria-label="Previous page">
+                        <svg width="14"
+                             height="14"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M15 18l-6-6 6-6" />
+                        </svg>
+                        <span>Previous</span>
+                    </a>
+                {% else %}
+                    <span class="si-pg si-pg-step disabled" aria-disabled="true">
+                        <svg width="14"
+                             height="14"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M15 18l-6-6 6-6" />
+                        </svg>
+                        <span>Previous</span>
+                    </span>
+                {% endif %}
+                {% for number in pg.page_numbers %}
+                    {% if number is None %}
+                        <span class="si-pg-gap">…</span>
+                    {% elif number == page_obj.number %}
+                        <span class="si-pg on" aria-current="page">{{ number }}</span>
+                    {% else %}
+                        <a class="si-pg" href="?{{ pg.query_string }}&amp;page={{ number }}">{{ number }}</a>
+                    {% endif %}
+                {% endfor %}
+                {% if page_obj.has_next %}
+                    <a class="si-pg si-pg-step"
+                       href="?{{ pg.query_string }}&amp;page={{ page_obj.next_page_number }}"
+                       aria-label="Next page">
+                        <span>Next</span>
+                        <svg width="14"
+                             height="14"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M9 18l6-6-6-6" />
+                        </svg>
+                    </a>
+                {% else %}
+                    <span class="si-pg si-pg-step disabled" aria-disabled="true">
+                        <span>Next</span>
+                        <svg width="14"
+                             height="14"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M9 18l6-6-6-6" />
+                        </svg>
+                    </span>
+                {% endif %}
+            </nav>
+        {% endif %}
+    </div>
+{% endwith %}

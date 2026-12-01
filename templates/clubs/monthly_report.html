@@ -33,7 +33,7 @@
                 Export
             </button>
             {% url 'clubs:financial-report-monthly' club.id financial_year.id as report_url %}
-            {% include "clubs/includes/report_month_picker.html" with action=report_url member=selected_member %}
+            {% include "clubs/includes/report_month_picker.html" with action=report_url member=selected_member per_page=pagination.per_page %}
         </div>
     </div>
     <div class="si-page-body">
@@ -68,6 +68,7 @@
                       action="{% url 'clubs:financial-report-monthly' club.id financial_year.id %}">
                     <input type="hidden" name="month" value="{{ selected_month.month }}">
                     <input type="hidden" name="year" value="{{ selected_month.year }}">
+                    <input type="hidden" name="per_page" value="{{ pagination.per_page }}">
                     <label for="member-filter">Member</label>
                     <select id="member-filter" name="member" onchange="this.form.submit()">
                         <option value="">All members</option>
@@ -80,7 +81,7 @@
                     </select>
                     {% if selected_member %}
                         <a class="si-tab-filter-clear"
-                           href="{% url 'clubs:financial-report-monthly' club.id financial_year.id %}?month={{ selected_month.month }}&year={{ selected_month.year }}">Clear</a>
+                           href="{% url 'clubs:financial-report-monthly' club.id financial_year.id %}?month={{ selected_month.month }}&year={{ selected_month.year }}&per_page={{ pagination.per_page }}">Clear</a>
                     {% endif %}
                 </form>
             </div>
@@ -162,6 +163,7 @@
                     {% endif %}
                 </table>
             </div>
+            {% include "clubs/includes/pager.html" with pg=pagination noun="member" %}
         </div>
     </div>
 {% endblock %}

@@ -9,6 +9,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.mail import EmailMultiAlternatives
+from django.core.paginator import Page
 from django.db.models import QuerySet, Sum
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
@@ -28,7 +29,7 @@ from clubs.models import (
     FinancialYearParticipant,
     IndividualDue,
 )
-from clubs.views.utils import is_club_admin_or_creator
+from clubs.views.utils import is_club_admin_or_creator, paginate
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,8 @@ class CashFlowStatementContext:
     sum_credit: float
     sum_debit: float
     is_club_admin: bool
+    page_obj: Page
+    pagination: dict
 
     def to_dict(self) -> dict:
         return {f.name: getattr(self, f.name) for f in fields(self)}
@@ -106,6 +109,8 @@ class MonthlyReportContext:
     sum_month_paid: float
     total_members: int
     is_club_admin: bool
+    page_obj: Page
+    pagination: dict
 
     def to_dict(self) -> dict:
         # Shallow on purpose: dataclasses.asdict would deep-copy model
@@ -410,12 +415,19 @@ class CashFlowStatementView(FinancialReportBaseView):
             transaction_date__year=selected_year,
         )
         totals = period.aggregate(total_credit=Sum("credit"), total_debit=Sum("debit"))
+        page_obj, pagination = paginate(
+            request,
+            period.order_by("transaction_date", "id").select_related(
+                "club_member__user"
+            ),
+            {"month": selected_month, "year": selected_year},
+        )
         return CashFlowStatementContext(
             club=club,
             financial_year=financial_year,
-            financial_transactions=period.order_by("transaction_date").select_related(
-                "club_member__user"
-            ),
+            financial_transactions=page_obj.object_list,
+            page_obj=page_obj,
+            pagination=pagination,
             selected_month=datetime(selected_year, selected_month, 1),
             month_choices=MONTH_CHOICES,
             year_choices=year_choices,
@@ -451,13 +463,24 @@ class MonthlyReportView(FinancialReportBaseView):
             selected_member = ""
         sum_paid = sum(p.total_credit for p in member_options)
         sum_due = sum(p.due for p in member_options)
+        page_obj, pagination = paginate(
+            request,
+            participant_dues,
+            {
+                "month": selected_month,
+                "year": selected_year,
+                "member": selected_member,
+            },
+        )
         return MonthlyReportContext(
             club=club,
             financial_year=financial_year,
             selected_month=selected_month_obj,
             month_choices=MONTH_CHOICES,
             year_choices=year_choices,
-            participant_dues=participant_dues,
+            participant_dues=page_obj.object_list,
+            page_obj=page_obj,
+            pagination=pagination,
             member_options=member_options,
             selected_member=selected_member,
             sum_due=sum_due,

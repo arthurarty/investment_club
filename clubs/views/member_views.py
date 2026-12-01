@@ -21,7 +21,7 @@ from clubs.models import (
     MembershipCategory,
     MembershipStatus,
 )
-from clubs.views.utils import is_club_admin_or_creator
+from clubs.views.utils import is_club_admin_or_creator, page_window
 
 MEMBER_PAGE_SIZES = (5, 10, 25, 50)
 MEMBER_ROLE_FILTERS = {
@@ -33,22 +33,6 @@ MEMBER_STATUS_FILTERS = {
     "active": Q(is_active=True),
     "inactive": Q(is_active=False),
 }
-
-
-def _page_window(current: int, total: int) -> list[int | None]:
-    """
-    Page numbers to show in the pager; None marks an ellipsis gap.
-    """
-    if total <= 7:
-        return list(range(1, total + 1))
-    pages: list[int | None] = [1]
-    if current > 3:
-        pages.append(None)
-    pages.extend(range(max(2, current - 1), min(total - 1, current + 1) + 1))
-    if current < total - 2:
-        pages.append(None)
-    pages.append(total)
-    return pages
 
 
 class ClubMemberListView(LoginRequiredMixin, View):
@@ -105,7 +89,7 @@ class ClubMemberListView(LoginRequiredMixin, View):
             "club": club,
             "page_obj": page_obj,
             "members": page_obj.object_list,
-            "page_numbers": _page_window(page_obj.number, page_obj.paginator.num_pages),
+            "page_numbers": page_window(page_obj.number, page_obj.paginator.num_pages),
             "total_members": club.members.count(),
             "is_creator_or_admin": creator_or_admin,
             "search": search,

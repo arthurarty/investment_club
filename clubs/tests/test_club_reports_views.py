@@ -233,6 +233,68 @@ class TestMemberFilter(TestCase):
                 reverse(f"clubs:{name}", args=[self.club.id, self.financial_year.id]),
             )
 
+    def _add_participants(self, count):
+        for i in range(count):
+            user = User.objects.create_user(
+                email=f"extra{i}@example.com",
+                password="testPass123",
+                first_name=f"Extra{i}",
+                last_name="Member",
+            )
+            member = ClubMembership.objects.create(
+                user=user, club=self.club, invited_by=self.user
+            )
+            FinancialYearParticipant.objects.create(
+                club_member=member,
+                financial_year=self.financial_year,
+                created_by=self.user,
+                updated_by=self.user,
+            )
+
+    def test_monthly_report_is_paginated(self):
+        self._add_participants(13)  # 15 participants in all
+        response = self.client.get(self.url)
+        self.assertEqual(len(response.context["participant_dues"]), 10)
+        self.assertEqual(response.context["page_obj"].paginator.count, 15)
+        self.assertEqual(response.context["sum_due"], 0)
+        page_two = self.client.get(self.url, {"page": 2})
+        self.assertEqual(len(page_two.context["participant_dues"]), 5)
+        # Totals still cover every member, not just the page.
+        self.assertEqual(page_two.context["total_members"], 15)
+
+    def test_monthly_report_per_page_and_invalid_value(self):
+        self._add_participants(13)
+        response = self.client.get(self.url, {"per_page": 25})
+        self.assertEqual(len(response.context["participant_dues"]), 15)
+        response = self.client.get(self.url, {"per_page": "abc"})
+        self.assertEqual(len(response.context["participant_dues"]), 10)
+        response = self.client.get(self.url, {"per_page": 7})
+        self.assertEqual(len(response.context["participant_dues"]), 10)
+
+    def test_cash_flow_statement_is_paginated(self):
+        for i in range(12):
+            FinancialTransaction.objects.create(
+                financial_year=self.financial_year,
+                club_member=None,
+                transaction_date=date(2023, 3, 1),
+                credit=100,
+                description=f"t{i}",
+                created_by=self.user,
+                updated_by=self.user,
+            )
+        url = reverse(
+            "clubs:financial-report-cash-flow",
+            args=[self.club.id, self.financial_year.id],
+        )
+        response = self.client.get(url, {"month": 3, "year": 2023})
+        self.assertEqual(len(response.context["financial_transactions"]), 10)
+        self.assertEqual(response.context["sum_credit"], 1200)
+        page_two = self.client.get(url, {"month": 3, "year": 2023, "page": 2})
+        self.assertEqual(len(page_two.context["financial_transactions"]), 2)
+        self.assertContains(
+            page_two, "month=3&amp;year=2023&amp;per_page=10&amp;page=1"
+        )
+
     def test_legacy_url_redirects_to_cash_flow(self):
         legacy = reverse(
             "clubs:financial-reports", args=[self.club.id, self.financial_year.id]

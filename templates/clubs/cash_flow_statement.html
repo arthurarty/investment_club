@@ -41,7 +41,7 @@
                 Export
             </button>
             {% url 'clubs:financial-report-cash-flow' club.id financial_year.id as report_url %}
-            {% include "clubs/includes/report_month_picker.html" with action=report_url %}
+            {% include "clubs/includes/report_month_picker.html" with action=report_url per_page=pagination.per_page %}
         </div>
     </div>
     <div class="si-page-body">
@@ -115,7 +115,7 @@
                             <tr class="total-row">
                                 <td></td>
                                 <td></td>
-                                <td style="font-weight:600;">Total</td>
+                                <td style="font-weight:600;">{{ selected_month|date:"F" }} total</td>
                                 <td>
                                     <span class="credit mono">{{ sum_credit|floatformat:1|intcomma }}</span>
                                 </td>
@@ -127,6 +127,7 @@
                     </tbody>
                 </table>
             </div>
+            {% include "clubs/includes/pager.html" with pg=pagination noun="transaction" %}
         </div>
     </div>
 {% endblock %}

@@ -1,4 +1,4 @@
-{# Month/year dropdown for the standalone report pages. Needs `action` and optionally `member`. #}
+{# Month/year dropdown for the standalone report pages. Needs `action`; optionally `member` and `per_page`, which are kept. #}
 <div class="dropdown">
     <button class="si-btn si-btn-ghost si-btn-sm dropdown-toggle"
             type="button"
@@ -19,6 +19,7 @@
     </button>
     <div class="dropdown-menu dropdown-menu-end" style="min-width:260px;">
         <form action="{{ action }}" method="get">
+            {% if per_page %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
             {% if member %}<input type="hidden" name="member" value="{{ member }}">{% endif %}
             <label class="form-label"
                    style="font-size:12px;
