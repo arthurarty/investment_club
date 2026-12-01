@@ -1,0 +1,133 @@
+{% extends "clubs/dashboard_base.html" %}
+{% load static %}
+{% load humanize %}
+{% block page_title %}Cash flow statement — {{ club.name }} — SavingsInc{% endblock %}
+{% block nav_cash_flow_active %}active{% endblock %}
+{% block content %}
+    <div class="si-topbar">
+        <div>
+            <h1 class="si-topbar-title">Cash flow statement</h1>
+            <p class="si-topbar-subtitle">
+                {{ club.name }} · FY {{ financial_year.start_date.year }} ({{ financial_year.start_date|date:"M j" }} – {{ financial_year.end_date|date:"M j, Y" }}). Money in and out for {{ selected_month|date:"F Y" }}.
+            </p>
+        </div>
+        <div class="si-topbar-actions">
+            <button type="button" class="si-btn si-btn-ghost si-btn-sm">
+                <svg width="13"
+                     height="13"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+                    <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" />
+                    <path d="M16 6l-4-4-4 4M12 2v13" />
+                </svg>
+                Share
+            </button>
+            <button type="button" class="si-btn si-btn-ghost si-btn-sm">
+                <svg width="13"
+                     height="13"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+                    <path d="M7 10l5 5 5-5M12 15V3" />
+                </svg>
+                Export
+            </button>
+            {% url 'clubs:financial-report-cash-flow' club.id financial_year.id as report_url %}
+            {% include "clubs/includes/report_month_picker.html" with action=report_url per_page=pagination.per_page %}
+        </div>
+    </div>
+    <div class="si-page-body">
+        <div class="si-stat-row">
+            <div class="si-stat-card">
+                <div class="si-stat-header">
+                    <span class="si-stat-label">Money in</span>
+                </div>
+                <div class="si-stat-value">Ugx {{ sum_credit|floatformat:"2g" }}</div>
+            </div>
+            <div class="si-stat-card">
+                <div class="si-stat-header">
+                    <span class="si-stat-label">Money out</span>
+                </div>
+                <div class="si-stat-value">Ugx {{ sum_debit|floatformat:"2g" }}</div>
+            </div>
+        </div>
+        <div class="si-card">
+            <div class="si-table-wrap">
+                <table class="si-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Member</th>
+                            <th>Description</th>
+                            <th>Credit</th>
+                            <th>Debit</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for trans in financial_transactions %}
+                            <tr>
+                                <td>
+                                    <span class="mono">{{ trans.transaction_date }}</span>
+                                </td>
+                                <td>
+                                    {% if trans.club_member %}
+                                        <div class="si-member-cell">
+                                            <div class="si-avatar sm">{{ trans.club_member.user.first_name|slice:":1"|upper }}{{ trans.club_member.user.last_name|slice:":1"|upper }}</div>
+                                            <span style="font-size:12px;color:var(--si-text-2);">{{ trans.club_member.user.first_name }} {{ trans.club_member.user.last_name }}</span>
+                                        </div>
+                                    {% else %}
+                                        <span style="color:var(--si-text-3);">—</span>
+                                    {% endif %}
+                                </td>
+                                <td style="color:var(--si-text-2);">{{ trans.description }}</td>
+                                <td>
+                                    {% if trans.credit %}
+                                        <span class="credit mono">{{ trans.credit|floatformat:1|intcomma }}</span>
+                                    {% else %}
+                                        <span style="color:var(--si-text-3);">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if trans.debit %}
+                                        <span class="debit mono">{{ trans.debit|floatformat:1|intcomma }}</span>
+                                    {% else %}
+                                        <span style="color:var(--si-text-3);">—</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5"
+                                    style="text-align:center;
+                                           color:var(--si-text-3);
+                                           padding:32px">No transactions for this period.</td>
+                            </tr>
+                        {% endfor %}
+                        {% if financial_transactions %}
+                            <tr class="total-row">
+                                <td></td>
+                                <td></td>
+                                <td style="font-weight:600;">{{ selected_month|date:"F" }} total</td>
+                                <td>
+                                    <span class="credit mono">{{ sum_credit|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td>
+                                    <span class="debit mono">{{ sum_debit|floatformat:1|intcomma }}</span>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+            {% include "clubs/includes/pager.html" with pg=pagination noun="transaction" %}
+        </div>
+    </div>
+{% endblock %}

@@ -15,7 +15,7 @@ from clubs.models import (
     IndividualDue,
 )
 from clubs.views.club_reports_view import (
-    FinancialReportView,
+    FinancialReportBaseView,
     calculate_cumulative_due_up_to_selected_month,
     calculate_due_for_selected_month,
 )
@@ -23,7 +23,7 @@ from clubs.views.club_reports_view import (
 
 class TestGetNoOfMonths(TestCase):
     """
-    Test case for FinancialReportView.get_no_of_months method.
+    Test case for FinancialReportBaseView.get_no_of_months method.
     """
 
     def setUp(self):
@@ -40,7 +40,7 @@ class TestGetNoOfMonths(TestCase):
             created_by=self.user,
             updated_by=self.user,
         )
-        self.view = FinancialReportView()
+        self.view = FinancialReportBaseView()
 
     def test_first_month_of_same_year(self):
         """
@@ -186,20 +186,19 @@ class TestMemberFilter(TestCase):
             )
         self.client.force_login(self.user)
         self.url = reverse(
-            "clubs:financial-reports", args=[self.club.id, self.financial_year.id]
+            "clubs:financial-report-monthly",
+            args=[self.club.id, self.financial_year.id],
         )
 
     def test_no_filter_returns_all_participants(self):
         response = self.client.get(self.url)
         self.assertEqual(len(response.context["participant_dues"]), 2)
-        self.assertEqual(response.context["active_tab"], "cashflow")
 
     def test_filter_by_user_id(self):
         response = self.client.get(self.url, {"member": self.other.id})
         dues = response.context["participant_dues"]
         self.assertEqual([d.user_id for d in dues], [self.other.id])
         self.assertEqual(len(response.context["member_options"]), 2)
-        self.assertEqual(response.context["active_tab"], "monthly")
 
     def test_filter_does_not_affect_club_total(self):
         unfiltered = self.client.get(self.url)
@@ -211,6 +210,114 @@ class TestMemberFilter(TestCase):
     def test_invalid_filter_is_ignored(self):
         response = self.client.get(self.url, {"member": "abc"})
         self.assertEqual(len(response.context["participant_dues"]), 2)
+
+    def test_cash_flow_statement_renders_own_template(self):
+        url = reverse(
+            "clubs:financial-report-cash-flow",
+            args=[self.club.id, self.financial_year.id],
+        )
+        response = self.client.get(url)
+        self.assertTemplateUsed(response, "clubs/cash_flow_statement.html")
+        self.assertNotIn("participant_dues", response.context)
+
+    def test_monthly_report_renders_own_template(self):
+        response = self.client.get(self.url)
+        self.assertTemplateUsed(response, "clubs/monthly_report.html")
+        self.assertNotIn("financial_transactions", response.context)
+
+    def test_sidebar_links_to_both_reports(self):
+        response = self.client.get(self.url)
+        for name in ("financial-report-cash-flow", "financial-report-monthly"):
+            self.assertContains(
+                response,
+                reverse(f"clubs:{name}", args=[self.club.id, self.financial_year.id]),
+            )
+
+    def _add_participants(self, count):
+        for i in range(count):
+            user = User.objects.create_user(
+                email=f"extra{i}@example.com",
+                password="testPass123",
+                first_name=f"Extra{i}",
+                last_name="Member",
+            )
+            member = ClubMembership.objects.create(
+                user=user, club=self.club, invited_by=self.user
+            )
+            FinancialYearParticipant.objects.create(
+                club_member=member,
+                financial_year=self.financial_year,
+                created_by=self.user,
+                updated_by=self.user,
+            )
+
+    def test_monthly_report_is_paginated(self):
+        self._add_participants(13)  # 15 participants in all
+        response = self.client.get(self.url)
+        self.assertEqual(len(response.context["participant_dues"]), 10)
+        self.assertEqual(response.context["page_obj"].paginator.count, 15)
+        self.assertEqual(response.context["sum_due"], 0)
+        page_two = self.client.get(self.url, {"page": 2})
+        self.assertEqual(len(page_two.context["participant_dues"]), 5)
+        # Totals still cover every member, not just the page.
+        self.assertEqual(page_two.context["total_members"], 15)
+
+    def test_monthly_report_per_page_and_invalid_value(self):
+        self._add_participants(13)
+        response = self.client.get(self.url, {"per_page": 25})
+        self.assertEqual(len(response.context["participant_dues"]), 15)
+        response = self.client.get(self.url, {"per_page": "abc"})
+        self.assertEqual(len(response.context["participant_dues"]), 10)
+        response = self.client.get(self.url, {"per_page": 7})
+        self.assertEqual(len(response.context["participant_dues"]), 10)
+
+    def test_cash_flow_statement_is_paginated(self):
+        for i in range(12):
+            FinancialTransaction.objects.create(
+                financial_year=self.financial_year,
+                club_member=None,
+                transaction_date=date(2023, 3, 1),
+                credit=100,
+                description=f"t{i}",
+                created_by=self.user,
+                updated_by=self.user,
+            )
+        url = reverse(
+            "clubs:financial-report-cash-flow",
+            args=[self.club.id, self.financial_year.id],
+        )
+        response = self.client.get(url, {"month": 3, "year": 2023})
+        self.assertEqual(len(response.context["financial_transactions"]), 10)
+        self.assertEqual(response.context["sum_credit"], 1200)
+        page_two = self.client.get(url, {"month": 3, "year": 2023, "page": 2})
+        self.assertEqual(len(page_two.context["financial_transactions"]), 2)
+        self.assertContains(
+            page_two, "month=3&amp;year=2023&amp;per_page=10&amp;page=1"
+        )
+
+    def test_legacy_url_redirects_to_cash_flow(self):
+        legacy = reverse(
+            "clubs:financial-reports", args=[self.club.id, self.financial_year.id]
+        )
+        cash_flow = reverse(
+            "clubs:financial-report-cash-flow",
+            args=[self.club.id, self.financial_year.id],
+        )
+        response = self.client.get(legacy, {"month": 3})
+        self.assertRedirects(
+            response, f"{cash_flow}?month=3", fetch_redirect_response=False
+        )
+
+    def test_legacy_url_with_member_redirects_to_monthly(self):
+        legacy = reverse(
+            "clubs:financial-reports", args=[self.club.id, self.financial_year.id]
+        )
+        response = self.client.get(legacy, {"member": self.other.id})
+        self.assertRedirects(
+            response,
+            f"{self.url}?member={self.other.id}",
+            fetch_redirect_response=False,
+        )
 
 
 @override_settings(
@@ -308,7 +415,7 @@ class TestSendMonthlyReportEmails(TestCase):
 
     def test_send_button_only_shown_to_admins(self):
         reports_url = reverse(
-            "clubs:financial-reports", args=[self.club.id, self.fy.id]
+            "clubs:financial-report-monthly", args=[self.club.id, self.fy.id]
         )
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(reports_url), "sendMonthlyReportModal")
@@ -368,12 +475,12 @@ class TestIndividualDuesAcrossCalendarYears(TestCase):
         self.client.force_login(self.user)
 
     def test_report_includes_due_from_previous_calendar_year(self):
-        url = reverse("clubs:financial-reports", args=[self.club.id, self.fy.id])
+        url = reverse("clubs:financial-report-monthly", args=[self.club.id, self.fy.id])
         response = self.client.get(url, {"month": 2, "year": 2024})
         self.assertEqual(response.context["participant_dues"][0].due, 100)
 
     def test_report_excludes_due_after_selected_month(self):
-        url = reverse("clubs:financial-reports", args=[self.club.id, self.fy.id])
+        url = reverse("clubs:financial-report-monthly", args=[self.club.id, self.fy.id])
         response = self.client.get(url, {"month": 10, "year": 2023})
         self.assertEqual(response.context["participant_dues"][0].due, 0)
 

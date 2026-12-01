@@ -123,8 +123,9 @@ class CurrentClubSidebarTestCase(TestCase):
         response = self.client.get(
             reverse("clubs:financial-year-detail", args=[self.club.id, older.id])
         )
-        url = reverse("clubs:financial-reports", args=[self.club.id, older.id])
-        self.assertContains(response, f'href="{url}"')
+        for name in ("financial-report-cash-flow", "financial-report-monthly"):
+            url = reverse(f"clubs:{name}", args=[self.club.id, older.id])
+            self.assertContains(response, f'href="{url}"')
 
     def test_reports_links_to_list_without_financial_year(self):
         response = self.client.get(reverse("clubs:detail", args=[self.club.id]))
