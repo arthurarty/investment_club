@@ -8,6 +8,7 @@ from accounts.models import CustomUser as User
 from clubs.models import (
     Club,
     ClubMembership,
+    DuePeriod,
     FinancialTransaction,
     FinancialYear,
     FinancialYearContribution,
@@ -586,3 +587,82 @@ class TestParticipantDueCalculations(TestCase):
             datetime(2023, 11, 1),
         )
         self.assertEqual(due, 130)
+
+
+class TestQuarterlyAndYearlyDues(TestCase):
+    """
+    Quarterly and yearly contributions fall due at the start of their period,
+    counted from the financial year start (October 2023 here).
+    """
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="a@example.com", password="x")
+        self.club = Club.objects.create(
+            name="Finance Club",
+            description="d",
+            contact_email="c@example.com",
+            created_by=self.user,
+            updated_by=self.user,
+        )
+        self.fy = FinancialYear.objects.create(
+            club=self.club,
+            start_date=date(2023, 10, 1),
+            end_date=date(2024, 9, 30),
+            created_by=self.user,
+            updated_by=self.user,
+        )
+        member = ClubMembership.objects.create(
+            user=self.user, club=self.club, invited_by=self.user
+        )
+        self.participant = FinancialYearParticipant.objects.create(
+            club_member=member,
+            financial_year=self.fy,
+            created_by=self.user,
+            updated_by=self.user,
+        )
+        contributions = (
+            (50, DuePeriod.MONTHLY),
+            (300, DuePeriod.QUARTERLY),
+            (1200, DuePeriod.YEARLY),
+        )
+        for amount, period in contributions:
+            FinancialYearContribution.objects.create(
+                financial_year=self.fy,
+                amount=amount,
+                due_period=period.value,
+                created_by=self.user,
+                updated_by=self.user,
+            )
+
+    def _cumulative(self, no_of_months, month_obj):
+        return calculate_cumulative_due_up_to_selected_month(
+            self.fy.contributions.all(), self.participant, no_of_months, month_obj
+        )
+
+    def _month(self, month_obj):
+        return calculate_due_for_selected_month(
+            self.fy.contributions.all(), self.participant, month_obj
+        )
+
+    def test_first_month_includes_all_three_periods(self):
+        self.assertEqual(self._month(datetime(2023, 10, 1)), 50 + 300 + 1200)
+
+    def test_month_inside_quarter_is_monthly_only(self):
+        self.assertEqual(self._month(datetime(2023, 11, 1)), 50)
+
+    def test_next_quarter_start_includes_quarterly_not_yearly(self):
+        self.assertEqual(self._month(datetime(2024, 1, 1)), 50 + 300)
+
+    def test_cumulative_first_month(self):
+        self.assertEqual(self._cumulative(1, datetime(2023, 10, 1)), 50 + 300 + 1200)
+
+    def test_cumulative_counts_started_quarters(self):
+        # Months 1-3 -> 1 quarter, month 4 starts the second.
+        self.assertEqual(self._cumulative(3, datetime(2023, 12, 1)), 150 + 300 + 1200)
+        self.assertEqual(self._cumulative(4, datetime(2024, 1, 1)), 200 + 600 + 1200)
+
+    def test_cumulative_full_year(self):
+        self.assertEqual(self._cumulative(12, datetime(2024, 9, 1)), 600 + 1200 + 1200)
+
+    def test_yearly_due_repeats_in_second_year(self):
+        self.assertEqual(self._cumulative(13, datetime(2024, 10, 1)), 650 + 1500 + 2400)
