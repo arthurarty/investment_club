@@ -1,0 +1,100 @@
+{# Year select and month strip shown at the top of the report tables. Needs `strip` (the view's month_strip) and `year_choices`. #}
+<div class="si-month-bar">
+    <form method="get" class="si-year-pick" title="Year">
+        {% for name, value in strip.hidden_params.items %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+        <input type="hidden" name="month" value="{{ strip.selected_month }}">
+        <svg width="16"
+             height="16"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.8"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2" />
+            <path d="M3 10h18M8 3v4M16 3v4" />
+        </svg>
+        <select name="year" aria-label="Year" onchange="this.form.submit()">
+            {% for year_val, year_label in year_choices %}
+                <option value="{{ year_val }}"
+                        {% if strip.selected_year == year_val %}selected{% endif %}>{{ year_label }}</option>
+            {% endfor %}
+        </select>
+    </form>
+    <span class="si-month-sep" aria-hidden="true"></span>
+    {% if strip.previous_url %}
+        <a class="si-month-step"
+           href="{{ strip.previous_url }}"
+           aria-label="Previous month">
+            <svg width="18"
+                 height="18"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+            </svg>
+        </a>
+    {% else %}
+        <span class="si-month-step disabled" aria-hidden="true">
+            <svg width="18"
+                 height="18"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+            </svg>
+        </span>
+    {% endif %}
+    <nav class="si-month-strip"
+         aria-label="Months of {{ strip.selected_year }}">
+        {% for m in strip.months %}
+            <a class="si-month-chip{% if m.is_selected %} on{% endif %}{% if m.is_today %} today{% endif %}{% if m.is_future %} future{% endif %}"
+               href="{{ m.url }}"
+               aria-label="{{ m.name }} {{ strip.selected_year }}{% if m.has_payments %}, payments recorded{% endif %}"
+               {% if m.is_selected %}aria-current="page"{% endif %}
+               {% if m.is_today %}title="This month"{% endif %}>
+                {{ m.short }}
+                {% if m.has_payments %}<span class="si-month-dot"></span>{% endif %}
+            </a>
+        {% endfor %}
+    </nav>
+    {% if strip.next_url %}
+        <a class="si-month-step"
+           href="{{ strip.next_url }}"
+           aria-label="Next month">
+            <svg width="18"
+                 height="18"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+                <path d="M9 18l6-6-6-6" />
+            </svg>
+        </a>
+    {% else %}
+        <span class="si-month-step disabled" aria-hidden="true">
+            <svg width="18"
+                 height="18"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+                <path d="M9 18l6-6-6-6" />
+            </svg>
+        </span>
+    {% endif %}
+    <span class="si-month-legend">Payments recorded</span>
+</div>

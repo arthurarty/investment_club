@@ -40,8 +40,6 @@
                 </svg>
                 Export
             </button>
-            {% url 'clubs:financial-report-cash-flow' club.id financial_year.id as report_url %}
-            {% include "clubs/includes/report_month_picker.html" with action=report_url per_page=pagination.per_page %}
         </div>
     </div>
     <div class="si-page-body">
@@ -60,6 +58,7 @@
             </div>
         </div>
         <div class="si-card">
+            {% include "clubs/includes/report_month_strip.html" with strip=month_strip %}
             <div class="si-table-wrap">
                 <table class="si-table">
                     <thead>
