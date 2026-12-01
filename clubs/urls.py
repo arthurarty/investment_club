@@ -12,8 +12,10 @@ from clubs.views.club_financial_view import (
 )
 from clubs.views.club_participant_view import ClubParticipantListView
 from clubs.views.club_reports_view import (
+    CashFlowStatementView,
     FinancialReportListView,
     FinancialReportView,
+    MonthlyReportView,
     SendMonthlyReportEmailsView,
 )
 from clubs.views.club_transactions_view import (
@@ -140,6 +142,16 @@ urlpatterns = [
         "<int:club_id>/financial-year/<int:financial_year_id>/reports/",
         FinancialReportView.as_view(),
         name="financial-reports",
+    ),
+    path(
+        "<int:club_id>/financial-year/<int:financial_year_id>/reports/cash-flow/",
+        CashFlowStatementView.as_view(),
+        name="financial-report-cash-flow",
+    ),
+    path(
+        "<int:club_id>/financial-year/<int:financial_year_id>/reports/monthly/",
+        MonthlyReportView.as_view(),
+        name="financial-report-monthly",
     ),
     path(
         "<int:club_id>/financial-year/<int:financial_year_id>/reports/send/",

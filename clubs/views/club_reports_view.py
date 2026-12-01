@@ -14,6 +14,7 @@ from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import strip_tags
+from django.utils.http import urlencode
 from django.views import View
 
 from clubs.context_processors import CURRENT_CLUB_SESSION_KEY
@@ -65,9 +66,9 @@ class ParticipantDue:
 
 
 @dataclass
-class FinancialReportContext:
+class CashFlowStatementContext:
     """
-    Template context for the financial report page.
+    Template context for the cash flow statement page.
     """
 
     club: Club
@@ -76,12 +77,28 @@ class FinancialReportContext:
     selected_month: datetime
     month_choices: list[tuple[int, str]]
     year_choices: list[tuple[int, int]]
+    sum_credit: float
+    sum_debit: float
+    is_club_admin: bool
+
+    def to_dict(self) -> dict:
+        return {f.name: getattr(self, f.name) for f in fields(self)}
+
+
+@dataclass
+class MonthlyReportContext:
+    """
+    Template context for the monthly report page.
+    """
+
+    club: Club
+    financial_year: FinancialYear
+    selected_month: datetime
+    month_choices: list[tuple[int, str]]
+    year_choices: list[tuple[int, int]]
     participant_dues: list[ParticipantDue]
     member_options: list[ParticipantDue]
     selected_member: str
-    active_tab: str
-    sum_credit: float
-    sum_debit: float
     sum_outstanding: float
     sum_due: float
     sum_paid: float
@@ -203,10 +220,13 @@ def calculate_cumulative_due_up_to_selected_month(
     return monthly_dues + (individual_dues["total_individual_due"] or 0)
 
 
-class FinancialReportView(LoginRequiredMixin, View):
+class FinancialReportBaseView(LoginRequiredMixin, View):
     """
-    View to display financial reports for a specific financial year of a club.
+    Shared access check and month/year resolution for the standalone report
+    pages of a financial year.
     """
+
+    template_name: str
 
     def get_no_of_months(
         self,
@@ -329,7 +349,7 @@ class FinancialReportView(LoginRequiredMixin, View):
 
     def get(self, request, club_id, financial_year_id):
         """
-        Handle GET requests to display financial reports.
+        Handle GET requests to display a report page.
         """
         try:
             club = Club.objects.get(id=club_id)
@@ -352,55 +372,94 @@ class FinancialReportView(LoginRequiredMixin, View):
             financial_year,
             fy_years,
         )
-        financial_transactions = (
-            FinancialTransaction.objects.filter(
-                financial_year=financial_year,
-                transaction_date__month=selected_month,
-                transaction_date__year=selected_year,
-            )
-            .order_by("transaction_date")
-            .select_related("club_member__user")
+        context = self.build_context(
+            request,
+            club,
+            financial_year,
+            selected_month,
+            selected_year,
+            [(y, y) for y in fy_years],
         )
-        cash_flow_totals = FinancialTransaction.objects.filter(
+        return render(request, self.template_name, context.to_dict())
+
+    def build_context(
+        self,
+        request,
+        club: Club,
+        financial_year: FinancialYear,
+        selected_month: int,
+        selected_year: int,
+        year_choices: list[tuple[int, int]],
+    ):
+        raise NotImplementedError
+
+
+class CashFlowStatementView(FinancialReportBaseView):
+    """
+    Credits and debits recorded in the selected month of a financial year.
+    """
+
+    template_name = "clubs/cash_flow_statement.html"
+
+    def build_context(
+        self, request, club, financial_year, selected_month, selected_year, year_choices
+    ) -> CashFlowStatementContext:
+        period = FinancialTransaction.objects.filter(
             financial_year=financial_year,
             transaction_date__month=selected_month,
             transaction_date__year=selected_year,
-        ).aggregate(total_credit=Sum("credit"), total_debit=Sum("debit"))
-        selected_month_obj = datetime(selected_year, selected_month, 1)
-        participant_dues = self.build_participant_dues(
-            financial_year,
-            selected_month_obj,
-            selected_month,
-            selected_year,
         )
-        member_options = participant_dues
+        totals = period.aggregate(total_credit=Sum("credit"), total_debit=Sum("debit"))
+        return CashFlowStatementContext(
+            club=club,
+            financial_year=financial_year,
+            financial_transactions=period.order_by("transaction_date").select_related(
+                "club_member__user"
+            ),
+            selected_month=datetime(selected_year, selected_month, 1),
+            month_choices=MONTH_CHOICES,
+            year_choices=year_choices,
+            sum_credit=totals["total_credit"] or 0,
+            sum_debit=totals["total_debit"] or 0,
+            is_club_admin=club.members.filter(
+                user=request.user, is_admin=True
+            ).exists(),
+        )
+
+
+class MonthlyReportView(FinancialReportBaseView):
+    """
+    What each participant owed and paid up to the selected month.
+    """
+
+    template_name = "clubs/monthly_report.html"
+
+    def build_context(
+        self, request, club, financial_year, selected_month, selected_year, year_choices
+    ) -> MonthlyReportContext:
+        selected_month_obj = datetime(selected_year, selected_month, 1)
+        member_options = self.build_participant_dues(
+            financial_year, selected_month_obj, selected_month, selected_year
+        )
+        participant_dues = member_options
         selected_member = request.GET.get("member", "")
         if selected_member.isdigit():
             participant_dues = [
-                p for p in participant_dues if p.user_id == int(selected_member)
+                p for p in member_options if p.user_id == int(selected_member)
             ]
         else:
             selected_member = ""
-        year_choices = [(y, y) for y in fy_years]
         sum_paid = sum(p.total_credit for p in member_options)
         sum_due = sum(p.due for p in member_options)
-        context = FinancialReportContext(
+        return MonthlyReportContext(
             club=club,
             financial_year=financial_year,
-            financial_transactions=financial_transactions,
             selected_month=selected_month_obj,
             month_choices=MONTH_CHOICES,
             year_choices=year_choices,
-            sum_credit=cash_flow_totals["total_credit"] or 0,
-            sum_debit=cash_flow_totals["total_debit"] or 0,
             participant_dues=participant_dues,
             member_options=member_options,
             selected_member=selected_member,
-            active_tab=(
-                "monthly"
-                if selected_member or request.GET.get("tab") == "monthly"
-                else "cashflow"
-            ),
             sum_due=sum_due,
             sum_paid=sum_paid,
             sum_month_due=sum(p.month_due for p in member_options),
@@ -411,7 +470,29 @@ class FinancialReportView(LoginRequiredMixin, View):
                 user=request.user, is_admin=True
             ).exists(),
         )
-        return render(request, "clubs/financial_reports.html", context.to_dict())
+
+
+class FinancialReportView(LoginRequiredMixin, View):
+    """
+    Legacy combined-report URL: send people to the matching standalone page,
+    keeping the month, year and member filters.
+    """
+
+    def get(self, request, club_id, financial_year_id):
+        kwargs = {"club_id": club_id, "financial_year_id": financial_year_id}
+        monthly = request.GET.get("member") or request.GET.get("tab") == "monthly"
+        url = reverse(
+            (
+                "clubs:financial-report-monthly"
+                if monthly
+                else "clubs:financial-report-cash-flow"
+            ),
+            kwargs=kwargs,
+        )
+        params = {
+            k: request.GET[k] for k in ("month", "year", "member") if request.GET.get(k)
+        }
+        return redirect(f"{url}?{urlencode(params)}" if params else url)
 
 
 class SendMonthlyReportEmailsView(LoginRequiredMixin, View):
@@ -507,7 +588,7 @@ class SendMonthlyReportEmailsView(LoginRequiredMixin, View):
     @staticmethod
     def reports_path(club: Club, financial_year: FinancialYear) -> str:
         return reverse(
-            "clubs:financial-reports",
+            "clubs:financial-report-monthly",
             kwargs={"club_id": club.id, "financial_year_id": financial_year.id},
         )
 
@@ -566,7 +647,7 @@ class SendMonthlyReportEmailsView(LoginRequiredMixin, View):
         the month.
         """
         zero = Decimal("0")
-        no_of_months = FinancialReportView().get_no_of_months(
+        no_of_months = FinancialReportBaseView().get_no_of_months(
             report_month, financial_year
         )
         monthly_due = (

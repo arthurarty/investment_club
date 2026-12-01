@@ -1,0 +1,202 @@
+{% extends "clubs/dashboard_base.html" %}
+{% load static %}
+{% load humanize %}
+{% block page_title %}Monthly report — {{ club.name }} — SavingsInc{% endblock %}
+{% block nav_monthly_report_active %}active{% endblock %}
+{% block content %}
+    <div class="si-topbar">
+        <div>
+            <h1 class="si-topbar-title">Monthly report</h1>
+            <p class="si-topbar-subtitle">
+                {{ club.name }} · FY {{ financial_year.start_date.year }} ({{ financial_year.start_date|date:"M j" }} – {{ financial_year.end_date|date:"M j, Y" }}). What each member owed and paid.
+            </p>
+        </div>
+        <div class="si-topbar-actions">
+            {% if is_club_admin %}
+                <button type="button"
+                        class="si-btn si-btn-ghost si-btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#sendMonthlyReportModal">Email {{ selected_month|date:"F Y" }} report</button>
+            {% endif %}
+            <button type="button" class="si-btn si-btn-ghost si-btn-sm">
+                <svg width="13"
+                     height="13"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+                    <path d="M7 10l5 5 5-5M12 15V3" />
+                </svg>
+                Export
+            </button>
+            {% url 'clubs:financial-report-monthly' club.id financial_year.id as report_url %}
+            {% include "clubs/includes/report_month_picker.html" with action=report_url member=selected_member %}
+        </div>
+    </div>
+    <div class="si-page-body">
+        <div class="si-stat-row">
+            <div class="si-stat-card">
+                <div class="si-stat-header">
+                    <span class="si-stat-label">Collected this month</span>
+                </div>
+                <div class="si-stat-value">Ugx {{ sum_month_paid|floatformat:"2g" }}</div>
+                <div class="si-stat-trend">of Ugx {{ sum_month_due|floatformat:"2g" }} due in {{ selected_month|date:"F" }}</div>
+            </div>
+            <div class="si-stat-card">
+                <div class="si-stat-header">
+                    <span class="si-stat-label">Collected this year</span>
+                </div>
+                <div class="si-stat-value">Ugx {{ sum_paid|floatformat:"2g" }}</div>
+                <div class="si-stat-trend">of Ugx {{ sum_due|floatformat:"2g" }} due so far</div>
+            </div>
+            <div class="si-stat-card">
+                <div class="si-stat-header">
+                    <span class="si-stat-label">Outstanding</span>
+                </div>
+                <div class="si-stat-value">Ugx {{ sum_outstanding|floatformat:"2g" }}</div>
+                <div class="si-stat-trend">Owed at the end of {{ selected_month|date:"F" }}</div>
+            </div>
+        </div>
+        <div class="si-card">
+            <div class="si-tabs">
+                <span class="si-tab-btn active">Members · {{ selected_month|date:"F Y" }}</span>
+                <form class="si-tab-filter"
+                      method="get"
+                      action="{% url 'clubs:financial-report-monthly' club.id financial_year.id %}">
+                    <input type="hidden" name="month" value="{{ selected_month.month }}">
+                    <input type="hidden" name="year" value="{{ selected_month.year }}">
+                    <label for="member-filter">Member</label>
+                    <select id="member-filter" name="member" onchange="this.form.submit()">
+                        <option value="">All members</option>
+                        {% for p in member_options %}
+                            <option value="{{ p.user_id }}"
+                                    {% if selected_member == p.user_id|stringformat:"s" %}selected{% endif %}>
+                                {{ p.first_name }} {{ p.last_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    {% if selected_member %}
+                        <a class="si-tab-filter-clear"
+                           href="{% url 'clubs:financial-report-monthly' club.id financial_year.id %}?month={{ selected_month.month }}&year={{ selected_month.year }}">Clear</a>
+                    {% endif %}
+                </form>
+            </div>
+            <div class="si-table-wrap">
+                <table class="si-table">
+                    <thead>
+                        <tr>
+                            <th>Member</th>
+                            <th class="si-col-month si-col-sep">Due this month</th>
+                            <th class="si-col-month">Paid this month</th>
+                            <th class="si-col-sep">Total Due</th>
+                            <th>Total Paid</th>
+                            <th>Outstanding</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for participant_due in participant_dues %}
+                            <tr>
+                                <td>
+                                    <div class="si-member-cell">
+                                        <div class="si-avatar">{{ participant_due.first_name|slice:":1"|upper }}{{ participant_due.last_name|slice:":1"|upper }}</div>
+                                        <div>
+                                            <div class="si-member-name">{{ participant_due.first_name }} {{ participant_due.last_name }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="si-col-month si-col-sep">
+                                    <span class="mono">{{ participant_due.month_due|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td class="si-col-month">
+                                    <span class="mono {% if participant_due.month_paid %}credit{% else %}si-unpaid{% endif %}">{{ participant_due.month_paid|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td class="si-col-sep">
+                                    <span class="mono">{{ participant_due.due|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td>
+                                    <span class="credit mono">{{ participant_due.total_credit|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td>
+                                    <span class="debit mono">{{ participant_due.total_outstanding|floatformat:1|intcomma }}</span>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="6"
+                                    style="text-align:center;
+                                           color:var(--si-text-3);
+                                           padding:32px">No participant data for this period.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if participant_dues %}
+                        <tfoot>
+                            <tr class="si-club-total">
+                                <td>
+                                    <div class="si-total-label">
+                                        <span class="si-total-icon">Σ</span>
+                                        Club total
+                                        <span class="si-total-count">all {{ total_members }} member{{ total_members|pluralize }}</span>
+                                    </div>
+                                </td>
+                                <td class="si-col-sep">
+                                    <span class="mono">{{ sum_month_due|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td>
+                                    <span class="credit mono">{{ sum_month_paid|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td class="si-col-sep">
+                                    <span class="mono">{{ sum_due|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td>
+                                    <span class="credit mono">{{ sum_paid|floatformat:1|intcomma }}</span>
+                                </td>
+                                <td>
+                                    <span class="debit mono">{{ sum_outstanding|floatformat:1|intcomma }}</span>
+                                </td>
+                            </tr>
+                        </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+{% block after_main %}
+    {% if is_club_admin %}
+        <div class="modal fade"
+             id="sendMonthlyReportModal"
+             tabindex="-1"
+             aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Send monthly report</h5>
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal"
+                                aria-label="Close"></button>
+                    </div>
+                    <form action="{% url 'clubs:send-monthly-report' club.id financial_year.id %}"
+                          method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="month" value="{{ selected_month.month }}">
+                        <input type="hidden" name="year" value="{{ selected_month.year }}">
+                        <div class="modal-body">
+                            <p class="mb-0">
+                                This will email the {{ selected_month|date:"F Y" }} report to every participant of this financial year. Do you want to continue?
+                            </p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Send emails</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

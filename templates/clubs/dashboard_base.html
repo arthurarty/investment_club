@@ -467,20 +467,88 @@
                                 Categories
                             </a>
                         {% endif %}
-                        <a href="{% if sidebar_current_club and sidebar_current_financial_year %}{% url 'clubs:financial-reports' sidebar_current_club.id sidebar_current_financial_year.id %}{% else %}{% url 'clubs:financial-year-report-list' %}{% endif %}"
-                           class="si-nav-item {% block nav_reports_active %}{% endblock %}">
-                            <svg width="15"
-                                 height="15"
-                                 viewBox="0 0 24 24"
-                                 fill="none"
-                                 stroke="currentColor"
-                                 stroke-width="1.8"
-                                 stroke-linecap="round"
-                                 stroke-linejoin="round">
-                                <path d="M18 20V10M12 20V4M6 20v-6" />
-                            </svg>
-                            Reports
-                        </a>
+                        {% if sidebar_current_club and sidebar_current_financial_year %}
+                            <div class="si-nav-group">
+                                <button type="button"
+                                        class="si-nav-item si-nav-toggle {% block nav_reports_active %}{% endblock %}"
+                                        aria-expanded="false"
+                                        aria-controls="siReportsSub">
+                                    <svg width="15"
+                                         height="15"
+                                         viewBox="0 0 24 24"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="1.8"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <path d="M18 20V10M12 20V4M6 20v-6" />
+                                    </svg>
+                                    Reports
+                                    <svg class="si-nav-chev"
+                                         width="14"
+                                         height="14"
+                                         viewBox="0 0 24 24"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <path d="M6 9l6 6 6-6" />
+                                    </svg>
+                                </button>
+                                <div class="si-subnav" id="siReportsSub">
+                                    <div class="si-subnav-inner">
+                                        <a href="{% url 'clubs:financial-report-cash-flow' sidebar_current_club.id sidebar_current_financial_year.id %}"
+                                           class="si-sub-item {% block nav_cash_flow_active %}{% endblock %}"
+                                           title="Money in and out for FY {{ sidebar_current_financial_year.start_date.year }}">
+                                            <svg width="15"
+                                                 height="15"
+                                                 viewBox="0 0 24 24"
+                                                 fill="none"
+                                                 stroke="currentColor"
+                                                 stroke-width="1.8"
+                                                 stroke-linecap="round"
+                                                 stroke-linejoin="round">
+                                                <path d="M7 4v16M3 8l4-4 4 4" />
+                                                <path d="M17 20V4M13 16l4 4 4-4" />
+                                            </svg>
+                                            Cash flow statement
+                                        </a>
+                                        <a href="{% url 'clubs:financial-report-monthly' sidebar_current_club.id sidebar_current_financial_year.id %}"
+                                           class="si-sub-item {% block nav_monthly_report_active %}{% endblock %}"
+                                           title="What each member owed and paid in FY {{ sidebar_current_financial_year.start_date.year }}">
+                                            <svg width="15"
+                                                 height="15"
+                                                 viewBox="0 0 24 24"
+                                                 fill="none"
+                                                 stroke="currentColor"
+                                                 stroke-width="1.8"
+                                                 stroke-linecap="round"
+                                                 stroke-linejoin="round">
+                                                <rect x="3" y="4" width="18" height="18" rx="2" />
+                                                <path d="M16 2v4M8 2v4M3 10h18" />
+                                            </svg>
+                                            Monthly report
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <a href="{% url 'clubs:financial-year-report-list' %}"
+                               class="si-nav-item {% block nav_reports_list_active %}{% endblock %}">
+                                <svg width="15"
+                                     height="15"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round">
+                                    <path d="M18 20V10M12 20V4M6 20v-6" />
+                                </svg>
+                                Reports
+                            </a>
+                        {% endif %}
                     </div>
                 </nav>
                 <div class="si-sidebar-bottom">
