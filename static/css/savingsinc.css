@@ -1656,3 +1656,137 @@ textarea.form-control { resize: vertical; }
   .si-pg-step span { display: none; }
   .si-pager { justify-content: center; }
 }
+
+/* ── Report pages: year select + month strip ─────────── */
+.si-month-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--si-border);
+  background: var(--si-surface);
+}
+.si-year-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin: 0;
+}
+.si-year-pick svg {
+  position: absolute;
+  left: 11px;
+  color: var(--si-green-700);
+  pointer-events: none;
+}
+.si-year-pick select {
+  appearance: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--si-green-700);
+  background: var(--si-green-100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23166534' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border: 1px solid var(--si-green-100);
+  border-radius: var(--si-radius-md);
+  height: 38px;
+  padding: 0 32px 0 34px;
+  cursor: pointer;
+}
+.si-year-pick select:focus-visible,
+.si-month-step:focus-visible,
+.si-month-chip:focus-visible {
+  outline: 2px solid var(--si-green-500);
+  outline-offset: 2px;
+}
+.si-month-sep {
+  width: 1px;
+  height: 28px;
+  background: var(--si-border);
+  flex-shrink: 0;
+}
+.si-month-step {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--si-radius-md);
+  flex-shrink: 0;
+  border: 1px solid var(--si-border);
+  background: var(--si-surface);
+  color: var(--si-text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+a.si-month-step:hover { background: var(--si-surface-2); color: var(--si-text-1); }
+.si-month-step.disabled { opacity: 0.4; cursor: not-allowed; }
+.si-month-strip {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+}
+.si-month-strip::-webkit-scrollbar { display: none; }
+.si-month-chip {
+  flex: 1 1 0;
+  min-width: 42px;
+  height: 40px;
+  padding: 0 4px;
+  border-radius: var(--si-radius-md);
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--si-text-2);
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+.si-month-chip:hover { background: var(--si-surface-2); color: var(--si-text-1); }
+.si-month-chip.on { background: var(--si-green-700); color: #fff; font-weight: 600; }
+.si-month-chip.today:not(.on) { border-color: var(--si-green-100); color: var(--si-green-700); font-weight: 600; }
+.si-month-chip.future:not(.on) { color: var(--si-text-3); }
+.si-month-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--si-green-500);
+  margin-top: 3px;
+}
+.si-month-chip.on .si-month-dot { background: var(--si-green-100); }
+.si-month-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--si-text-3);
+  white-space: nowrap;
+}
+.si-month-legend::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--si-green-500);
+  display: inline-block;
+}
+@media (max-width: 1100px) { .si-month-legend { display: none; } }
+@media (max-width: 900px) { .si-month-chip { flex: 0 0 auto; min-width: 56px; } }
+@media (max-width: 640px) {
+  .si-month-bar { flex-wrap: wrap; padding: 12px 10px; }
+  .si-year-pick { flex-basis: 100%; }
+  .si-year-pick select { width: 100%; }
+  .si-month-sep { display: none; }
+}
+
+/* ── Monthly report: highlighted "Outstanding" stat ──── */
+.si-stat-card-strong {
+  background: var(--si-green-50);
+  border-color: var(--si-green-100);
+}
+.si-stat-value-negative { color: var(--si-red); }
+.si-stat-card-strong .si-stat-trend { color: var(--si-text-2); }

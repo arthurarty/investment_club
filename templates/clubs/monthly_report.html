@@ -32,8 +32,6 @@
                 </svg>
                 Export
             </button>
-            {% url 'clubs:financial-report-monthly' club.id financial_year.id as report_url %}
-            {% include "clubs/includes/report_month_picker.html" with action=report_url member=selected_member per_page=pagination.per_page %}
         </div>
     </div>
     <div class="si-page-body">
@@ -52,15 +50,16 @@
                 <div class="si-stat-value">Ugx {{ sum_paid|floatformat:"2g" }}</div>
                 <div class="si-stat-trend">of Ugx {{ sum_due|floatformat:"2g" }} due so far</div>
             </div>
-            <div class="si-stat-card">
+            <div class="si-stat-card si-stat-card-strong">
                 <div class="si-stat-header">
                     <span class="si-stat-label">Outstanding</span>
                 </div>
-                <div class="si-stat-value">Ugx {{ sum_outstanding|floatformat:"2g" }}</div>
-                <div class="si-stat-trend">Owed at the end of {{ selected_month|date:"F" }}</div>
+                <div class="si-stat-value si-stat-value-negative">Ugx {{ sum_outstanding|floatformat:"2g" }}</div>
+                <div class="si-stat-trend">Owed at the end of {{ selected_month|date:"F Y" }}</div>
             </div>
         </div>
         <div class="si-card">
+            {% include "clubs/includes/report_month_strip.html" with strip=month_strip %}
             <div class="si-tabs">
                 <span class="si-tab-btn active">Members · {{ selected_month|date:"F Y" }}</span>
                 <form class="si-tab-filter"

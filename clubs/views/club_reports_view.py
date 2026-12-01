@@ -76,7 +76,7 @@ class CashFlowStatementContext:
     financial_year: FinancialYear
     financial_transactions: QuerySet[FinancialTransaction]
     selected_month: datetime
-    month_choices: list[tuple[int, str]]
+    month_strip: dict
     year_choices: list[tuple[int, int]]
     sum_credit: float
     sum_debit: float
@@ -97,7 +97,7 @@ class MonthlyReportContext:
     club: Club
     financial_year: FinancialYear
     selected_month: datetime
-    month_choices: list[tuple[int, str]]
+    month_strip: dict
     year_choices: list[tuple[int, int]]
     participant_dues: list[ParticipantDue]
     member_options: list[ParticipantDue]
@@ -176,6 +176,11 @@ def get_month_end(month_date: date | datetime) -> date:
         month_date.month,
         monthrange(month_date.year, month_date.month)[1],
     )
+
+
+def month_url(kept: dict, year: int, month: int) -> str:
+    """Build a query string link to a month, preserving the kept params."""
+    return "?" + urlencode({**kept, "month": month, "year": year})
 
 
 def compute_monthly_due(dues, no_of_months: int) -> float:
@@ -352,6 +357,70 @@ class FinancialReportBaseView(LoginRequiredMixin, View):
             club_member=club_member,
         ).aggregate(total_credit=Sum("credit"), total_debit=Sum("debit"))
 
+    def build_month_strip(
+        self,
+        request,
+        financial_year: FinancialYear,
+        selected_month: int,
+        selected_year: int,
+        year_choices: list[tuple[int, int]],
+        extra_params: dict | None = None,
+    ) -> dict:
+        """
+        Build the data for the month strip shown above the report tables: one
+        chip per month of the selected year, plus previous/next links.
+        """
+        kept = {k: v for k, v in (extra_params or {}).items() if v}
+        per_page = request.GET.get("per_page")
+        if per_page:
+            kept["per_page"] = per_page
+
+        today = date.today()
+        paid_months = set(
+            FinancialTransaction.objects.filter(
+                financial_year=financial_year,
+                transaction_date__year=selected_year,
+                credit__gt=0,
+            ).values_list("transaction_date__month", flat=True)
+        )
+        months = [
+            {
+                "number": number,
+                "short": name[:3],
+                "name": name,
+                "url": month_url(kept, selected_year, number),
+                "is_selected": number == selected_month,
+                "is_today": (selected_year, number) == (today.year, today.month),
+                "is_future": (selected_year, number) > (today.year, today.month),
+                "has_payments": number in paid_months,
+            }
+            for number, name in MONTH_CHOICES
+        ]
+        first_year, last_year = year_choices[0][0], year_choices[-1][0]
+        previous_url = next_url = None
+        if (selected_year, selected_month) > (first_year, 1):
+            year, month = (
+                (selected_year - 1, 12)
+                if selected_month == 1
+                else (selected_year, selected_month - 1)
+            )
+            previous_url = month_url(kept, year, month)
+        if (selected_year, selected_month) < (last_year, 12):
+            year, month = (
+                (selected_year + 1, 1)
+                if selected_month == 12
+                else (selected_year, selected_month + 1)
+            )
+            next_url = month_url(kept, year, month)
+        return {
+            "months": months,
+            "selected_year": selected_year,
+            "selected_month": selected_month,
+            "previous_url": previous_url,
+            "next_url": next_url,
+            "hidden_params": kept,
+        }
+
     def get(self, request, club_id, financial_year_id):
         """
         Handle GET requests to display a report page.
@@ -429,7 +498,9 @@ class CashFlowStatementView(FinancialReportBaseView):
             page_obj=page_obj,
             pagination=pagination,
             selected_month=datetime(selected_year, selected_month, 1),
-            month_choices=MONTH_CHOICES,
+            month_strip=self.build_month_strip(
+                request, financial_year, selected_month, selected_year, year_choices
+            ),
             year_choices=year_choices,
             sum_credit=totals["total_credit"] or 0,
             sum_debit=totals["total_debit"] or 0,
@@ -476,9 +547,16 @@ class MonthlyReportView(FinancialReportBaseView):
             club=club,
             financial_year=financial_year,
             selected_month=selected_month_obj,
-            month_choices=MONTH_CHOICES,
+            month_strip=self.build_month_strip(
+                request,
+                financial_year,
+                selected_month,
+                selected_year,
+                year_choices,
+                {"member": selected_member},
+            ),
             year_choices=year_choices,
-            participant_dues=page_obj.object_list,
+            participant_dues=list(page_obj.object_list),
             page_obj=page_obj,
             pagination=pagination,
             member_options=member_options,
