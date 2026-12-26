@@ -1,0 +1,42 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>SavingsInc — {% block title %}{% endblock %}</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="{% static 'css/savingsinc.css' %}" rel="stylesheet">
+    </head>
+    <body>
+        <div class="si-login-wrap">
+            <div class="si-login-box">
+                <div class="si-login-header">
+                    <div class="si-login-logo-icon">
+                        <svg width="22"
+                             height="22"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.8"
+                             stroke-linecap="round"
+                             stroke-linejoin="round"
+                             aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M12 6v2m0 8v2m-4-6h8" />
+                        </svg>
+                    </div>
+                    <h1 class="si-login-title">SavingsInc</h1>
+                    <p class="si-login-subtitle">
+                        {% block subtitle %}{% endblock %}
+                    </p>
+                </div>
+                <div class="si-login-card">
+                    {% block content %}{% endblock %}
+                </div>
+                <p class="si-login-footer">© {% now "Y" %} SavingSoftInc</p>
+            </div>
+        </div>
+    </body>
+</html>
