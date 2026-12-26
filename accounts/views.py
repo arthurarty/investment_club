@@ -1,9 +1,16 @@
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.views import (
+    PasswordResetCompleteView,
+    PasswordResetConfirmView,
+    PasswordResetDoneView,
+    PasswordResetView,
+)
 from django.http import HttpRequest
 from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
 from django.views import View
 
-from accounts.forms.login_form import LoginForm
+from accounts.forms.login_form import CustomPasswordResetForm, LoginForm
 
 
 class LoginView(View):
@@ -39,3 +46,40 @@ def logout_view(request: HttpRequest):
     """
     logout(request)
     return redirect("accounts:index")
+
+
+class CustomPasswordResetView(PasswordResetView):
+    """
+    View to request a password reset link.
+    """
+
+    template_name = "accounts/password_reset_form.html"
+    email_template_name = "accounts/password_reset_email.html"
+    html_email_template_name = "accounts/password_reset_email_html.html"
+    success_url = reverse_lazy("accounts:password_reset_done")
+    form_class = CustomPasswordResetForm
+
+
+class CustomPasswordResetDoneView(PasswordResetDoneView):
+    """
+    View confirming that a reset link was requested.
+    """
+
+    template_name = "accounts/password_reset_done.html"
+
+
+class CustomPasswordResetConfirmView(PasswordResetConfirmView):
+    """
+    View to set a new password from an emailed link.
+    """
+
+    template_name = "accounts/password_reset_confirm.html"
+    success_url = reverse_lazy("accounts:password_reset_complete")
+
+
+class CustomPasswordResetCompleteView(PasswordResetCompleteView):
+    """
+    View confirming that the password was changed.
+    """
+
+    template_name = "accounts/password_reset_complete.html"
