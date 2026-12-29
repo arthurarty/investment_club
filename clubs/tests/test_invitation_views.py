@@ -116,6 +116,15 @@ class ClubInvitationViewTests(InvitationTestCase):
 
         self.assertContains(response, f"https://testserver{self.join_url()}")
 
+    def test_sidebar_links_to_invitations_for_admins_only(self):
+        url = reverse("clubs:club-members", args=[self.club.id])
+        link = f'href="{self.invitations_url()}"'
+
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(url), f"{link}\n")
+        self.client.force_login(self.member)
+        self.assertNotContains(self.client.get(url), link)
+
     def test_others_are_forbidden(self):
         for user in (self.member, self.outsider):
             with self.subTest(user=user.email):
