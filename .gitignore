@@ -16,3 +16,5 @@ staticfiles
 .coverage
 
 .claude/worktrees/
+
+/local
