@@ -35,6 +35,12 @@ DEBUG = os.getenv("DEBUG", "False") == "True"
 
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "localhost 127.0.0.1").split()
 
+# The app runs behind a reverse proxy that ends TLS, so trust the header it sets
+# to say the original request used HTTPS. This keeps links built from a request
+# (invitations, password resets) on https://. The proxy must always set or
+# overwrite this header.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 
 # Application definition
 
@@ -168,7 +174,7 @@ LOGOUT_REDIRECT_URL = "/accounts/"
 
 RECAPTCHA_PUBLIC_KEY = os.environ.get("RECAPTCHA_PUBLIC_KEY")
 RECAPTCHA_PRIVATE_KEY = os.environ.get("RECAPTCHA_PRIVATE_KEY")
-RECAPTCHA_REQUIRED_SCORE = 0.85
+RECAPTCHA_REQUIRED_SCORE = 0.7
 
 # Mail settings
 ANYMAIL = {

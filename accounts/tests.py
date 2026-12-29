@@ -124,12 +124,32 @@ class PasswordResetTestCase(TestCase):
 
         password = "a-much-better-passphrase-42"
         response = self.client.post(
-            form_url, {"new_password1": password, "new_password2": password}
+            form_url,
+            {
+                "new_password1": password,
+                "new_password2": password,
+                "captcha": "PASSED",
+            },
         )
         self.assertRedirects(response, reverse("accounts:password_reset_complete"))
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(password))
         self.assertContains(self.client.get(link), "link was invalid")
+
+    def test_new_password_needs_the_captcha(self):
+        """
+        Without a passing captcha the password is not changed.
+        """
+        form_url = self.client.get(self.emailed_link()).url
+        password = "a-much-better-passphrase-42"
+
+        response = self.client.post(
+            form_url, {"new_password1": password, "new_password2": password}
+        )
+
+        self.assertContains(response, "not a robot")
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.check_password(password))
 
 
 class PhoneNumberValidationTests(TestCase):

@@ -9,6 +9,11 @@
         </div>
         {% if is_creator_or_admin %}
             <div class="si-topbar-actions">
+                <a href="{% url 'clubs:club-invitations' club.id %}"
+                   class="si-btn si-btn-ghost">
+                    Invite members
+                    {% if pending_join_count %}<span class="si-badge si-badge-amber">{{ pending_join_count }} pending</span>{% endif %}
+                </a>
                 <a href="{% url 'clubs:club-member-create' club.id %}"
                    class="si-btn si-btn-primary">
                     <svg width="14"

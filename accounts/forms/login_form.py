@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django_recaptcha.fields import ReCaptchaField
 from django_recaptcha.widgets import ReCaptchaV3
 
@@ -30,4 +30,12 @@ class CustomPasswordResetForm(PasswordResetForm):
             }
         ),
     )
+    captcha = ReCaptchaField(widget=ReCaptchaV3)
+
+
+class CustomSetPasswordForm(SetPasswordForm):
+    """
+    Form for setting a password from an emailed link.
+    """
+
     captcha = ReCaptchaField(widget=ReCaptchaV3)

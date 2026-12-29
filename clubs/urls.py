@@ -27,6 +27,12 @@ from clubs.views.club_transactions_view import (
     RevenueCreateView,
 )
 from clubs.views.club_views import ClubDetailView, ClubsListView
+from clubs.views.invitation_views import (
+    ClubInvitationView,
+    ClubJoinDoneView,
+    ClubJoinRequestReviewView,
+    ClubJoinView,
+)
 from clubs.views.member_views import (
     ClubMemberListView,
     ClubMemberShipCreateView,
@@ -53,6 +59,18 @@ urlpatterns = [
         ClubMemberShipDetailView.as_view(),
         name="club-member-detail",
     ),
+    path(
+        "<int:club_id>/invitations/",
+        ClubInvitationView.as_view(),
+        name="club-invitations",
+    ),
+    path(
+        "<int:club_id>/join-requests/<int:request_id>/",
+        ClubJoinRequestReviewView.as_view(),
+        name="club-join-request",
+    ),
+    path("join/<str:token>/", ClubJoinView.as_view(), name="join"),
+    path("join/<str:token>/done/", ClubJoinDoneView.as_view(), name="join-done"),
     path(
         "<int:club_id>/categories/",
         ClubCategoryListView.as_view(),

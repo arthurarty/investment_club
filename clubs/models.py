@@ -1,3 +1,6 @@
+import secrets
+from datetime import timedelta
+
 import pghistory
 from django.conf import settings
 from django.core.validators import RegexValidator
@@ -5,6 +8,7 @@ from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from accounts.models import GenderChoices
 from common.models import BaseTimestampedModel
 
 
@@ -39,6 +43,16 @@ class MembershipStatus(models.TextChoices):
     RESIGNED = "resigned", "Resigned"
 
 
+class JoinRequestStatus(models.TextChoices):
+    """
+    States of a request to join a club.
+    """
+
+    PENDING = "pending", "Pending"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+
+
 class DuePeriod(models.TextChoices):
     """
     Options for due periods.
@@ -47,6 +61,24 @@ class DuePeriod(models.TextChoices):
     MONTHLY = "monthly", "Monthly"
     QUARTERLY = "quarterly", "Quarterly"
     YEARLY = "yearly", "Yearly"
+
+
+# Days an invitation link works for when no other value is chosen.
+DEFAULT_INVITATION_DAYS = 14
+
+
+def generate_invitation_token() -> str:
+    """
+    A random, URL safe token for an invitation link.
+    """
+    return secrets.token_urlsafe(32)
+
+
+def default_invitation_expiry():
+    """
+    When a new invitation link stops working by default.
+    """
+    return timezone.now() + timedelta(days=DEFAULT_INVITATION_DAYS)
 
 
 # Color given to a category when none is chosen.
@@ -361,3 +393,106 @@ class FinancialTransaction(BaseTimestampedModel, models.Model):
 
     def __str__(self):
         return f"TSN {self.credit} {self.debit} - {self.transaction_date} - {self.financial_year}"
+
+
+@pghistory.track()
+class ClubInvitationLink(BaseTimestampedModel, models.Model):
+    """
+    A shareable link that lets people ask to join a club.
+    """
+
+    club = models.ForeignKey(
+        Club, on_delete=models.CASCADE, related_name="invitation_links"
+    )
+    token = models.CharField(
+        max_length=64, unique=True, default=generate_invitation_token
+    )
+    expires_at = models.DateTimeField(default=default_invitation_expiry)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_invitation_links",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["club"],
+                condition=models.Q(revoked_at__isnull=True),
+                name="unique_unrevoked_invitation_link_per_club",
+            )
+        ]
+
+    def __str__(self):
+        return f"Invitation link for {self.club.name}"
+
+    @property
+    def is_usable(self) -> bool:
+        """
+        Whether people can still submit requests through this link.
+        """
+        return (
+            self.revoked_at is None
+            and self.expires_at > timezone.now()
+            and self.club.status == ClubStatus.ACTIVE
+        )
+
+
+@pghistory.track()
+class ClubJoinRequest(BaseTimestampedModel, models.Model):
+    """
+    Details someone submitted through an invitation link, waiting for an
+    admin to approve or reject them.
+
+    This is kept apart from ClubMembership so that a person who has not been
+    approved has no access to the club.
+    """
+
+    club = models.ForeignKey(
+        Club, on_delete=models.CASCADE, related_name="join_requests"
+    )
+    invitation_link = models.ForeignKey(
+        ClubInvitationLink, on_delete=models.CASCADE, related_name="join_requests"
+    )
+    email = models.EmailField(max_length=254)
+    first_name = models.CharField(max_length=150)
+    last_name = models.CharField(max_length=150)
+    gender = models.CharField(max_length=20, choices=GenderChoices.choices)
+    phone_number = models.CharField(max_length=18)
+    occupation = models.CharField(max_length=200)
+    physical_address = models.CharField(max_length=200)
+    status = models.CharField(
+        max_length=20,
+        choices=JoinRequestStatus.choices,
+        default=JoinRequestStatus.PENDING,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reviewed_join_requests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    membership = models.ForeignKey(
+        ClubMembership,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="join_requests",
+    )
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"),
+                "club",
+                condition=models.Q(status="pending"),
+                name="unique_pending_join_request_per_club",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.email} asking to join {self.club.name}"
