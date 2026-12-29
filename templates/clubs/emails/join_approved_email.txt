@@ -1,0 +1,14 @@
+{% autoescape off %}Hello {{ user.first_name|default:"there" }},
+
+Your request to join {{ club.name }} was approved.
+{% if needs_password %}
+Set your password to sign in:
+{{ action_url }}
+
+The link works once and expires in {{ link_days }} days. After that, use "Forgot password" at:
+{{ forgot_password_url }}
+{% else %}
+Sign in with your existing account:
+{{ action_url }}
+{% endif %}
+SavingsInc{% endautoescape %}

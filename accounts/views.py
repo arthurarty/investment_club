@@ -10,7 +10,11 @@ from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.views import View
 
-from accounts.forms.login_form import CustomPasswordResetForm, LoginForm
+from accounts.forms.login_form import (
+    CustomPasswordResetForm,
+    CustomSetPasswordForm,
+    LoginForm,
+)
 
 
 class LoginView(View):
@@ -74,6 +78,7 @@ class CustomPasswordResetConfirmView(PasswordResetConfirmView):
     """
 
     template_name = "accounts/password_reset_confirm.html"
+    form_class = CustomSetPasswordForm
     success_url = reverse_lazy("accounts:password_reset_complete")
 
 

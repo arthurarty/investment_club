@@ -5,11 +5,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import EmailMultiAlternatives
 from django.db.models import Sum
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.encoding import force_bytes
 from django.utils.html import strip_tags
+from django.utils.http import urlsafe_base64_encode
 
 from clubs.models import Club, ClubMembership, DuePeriod, FinancialTransaction
 
@@ -161,6 +164,59 @@ def send_contribution_email(transaction: FinancialTransaction, request=None) -> 
         logger.exception(
             "Failed to send contribution receipt email for transaction %s: %s",
             transaction.id,
+            e,
+        )
+        return False
+
+
+def send_join_approved_email(membership: ClubMembership, request) -> bool:
+    """
+    Tell a person their request to join a club was approved.
+
+    Someone without a password gets a link to set one; anyone else gets a link
+    to log in. Returns True if sent successfully, False otherwise.
+    """
+    user = membership.user
+    club = membership.club
+    needs_password = not user.password or not user.has_usable_password()
+    if needs_password:
+        action_path = reverse(
+            "accounts:password_reset_confirm",
+            kwargs={
+                "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
+                "token": default_token_generator.make_token(user),
+            },
+        )
+    else:
+        action_path = reverse("accounts:index")
+
+    context = {
+        "club": club,
+        "user": user,
+        "needs_password": needs_password,
+        "action_url": request.build_absolute_uri(action_path),
+        "forgot_password_url": request.build_absolute_uri(
+            reverse("accounts:password_reset")
+        ),
+        "link_days": settings.PASSWORD_RESET_TIMEOUT // (60 * 60 * 24),
+    }
+    try:
+        msg = EmailMultiAlternatives(
+            subject=f"You are now a member of {club.name}",
+            body=render_to_string("clubs/emails/join_approved_email.txt", context),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user.email],
+        )
+        msg.attach_alternative(
+            render_to_string("clubs/emails/join_approved_email.html", context),
+            "text/html",
+        )
+        msg.send()
+        return True
+    except Exception as e:
+        logger.exception(
+            "Failed to send join approval email for membership %s: %s",
+            membership.id,
             e,
         )
         return False

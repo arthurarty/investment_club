@@ -1,0 +1,132 @@
+{% extends "clubs/dashboard_base.html" %}
+{% block page_title %}{{ club.name }} — Invite members — SavingsInc{% endblock %}
+{% block nav_invitations_active %}active{% endblock %}
+{% block content %}
+    <div class="si-topbar">
+        <div>
+            <h1 class="si-topbar-title">Invite members</h1>
+            <p class="si-topbar-subtitle">Share a link so people can fill in their own details. You approve each one before they join.</p>
+        </div>
+    </div>
+    <a href="{% url 'clubs:club-members' club.id %}" class="si-back-link">
+        <svg width="12"
+             height="12"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+        </svg>
+        Back to members
+    </a>
+    <div class="si-page-body">
+        <div class="si-card mb-3">
+            <div class="si-card-head">
+                <span class="si-card-head-title">Invitation link</span>
+                {% if link.is_usable %}
+                    <span class="si-badge si-badge-green">Active</span>
+                {% elif link %}
+                    <span class="si-badge si-badge-gray">Not working</span>
+                {% endif %}
+            </div>
+            <div class="si-card-body">
+                {% if link.is_usable %}
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <input type="text"
+                               class="form-control flex-grow-1 w-auto"
+                               id="invitationLink"
+                               value="{{ link_url }}"
+                               aria-label="Invitation link"
+                               readonly>
+                        <button type="button" class="si-btn si-btn-primary" id="copyInvitationLink">Copy link</button>
+                    </div>
+                    <p class="si-form-hint">Anyone with this link can send a request until {{ link.expires_at|date:"M j, Y, H:i" }}.</p>
+                {% elif link and club.status != "active" %}
+                    <p>Invitation links do not work while the club is not active.</p>
+                {% elif link %}
+                    <p>This link expired on {{ link.expires_at|date:"M j, Y" }}. Create a new one to invite more people.</p>
+                {% else %}
+                    <p>There is no invitation link yet.</p>
+                {% endif %}
+                <div class="d-flex flex-wrap align-items-end gap-2">
+                    <form method="post" class="d-flex flex-wrap align-items-end gap-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="create">
+                        <div>
+                            <label for="{{ form.days.id_for_label }}" class="form-label">{{ form.days.label }}</label>
+                            {{ form.days }}
+                        </div>
+                        <button type="submit" class="si-btn si-btn-secondary">
+                            {% if link %}
+                                Replace link
+                            {% else %}
+                                Create link
+                            {% endif %}
+                        </button>
+                    </form>
+                    {% if link %}
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="revoke">
+                            <button type="submit" class="si-btn si-btn-danger">Revoke link</button>
+                        </form>
+                    {% endif %}
+                </div>
+                {% if form.days.errors %}<div class="si-field-error">{{ form.days.errors|join:", " }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="si-card">
+            <div class="si-card-head">
+                <span class="si-card-head-title">Pending requests</span>
+                <span class="si-count-pill">{{ pg.page_obj.paginator.count }}</span>
+            </div>
+            <div class="si-table-wrap">
+                <table class="si-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Phone</th>
+                            <th>Sent</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for join_request in join_requests %}
+                            <tr>
+                                <td>
+                                    <div class="si-member-name">{{ join_request.first_name }} {{ join_request.last_name }}</div>
+                                    <div class="si-member-email">{{ join_request.email }}</div>
+                                </td>
+                                <td>{{ join_request.phone_number }}</td>
+                                <td>{{ join_request.created_at|date:"M j, Y" }}</td>
+                                <td>
+                                    <a href="{% url 'clubs:club-join-request' club.id join_request.id %}"
+                                       class="si-view-link">Review</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if not join_requests %}<div class="si-empty">No requests are waiting.</div>{% endif %}
+            {% include "clubs/includes/pager.html" with pg=pg noun="request" %}
+        </div>
+    </div>
+    <script>
+        const copyButton = document.getElementById('copyInvitationLink');
+        if (copyButton) {
+            copyButton.addEventListener('click', async function() {
+                const linkInput = document.getElementById('invitationLink');
+                // The clipboard API only exists on HTTPS and localhost.
+                if (navigator.clipboard) {
+                    await navigator.clipboard.writeText(linkInput.value);
+                    copyButton.textContent = 'Copied';
+                } else {
+                    linkInput.select();
+                }
+            });
+        }
+    </script>
+{% endblock %}

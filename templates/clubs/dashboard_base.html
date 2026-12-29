@@ -351,6 +351,25 @@
                                             All members
                                             <span class="si-nav-count">{{ sidebar_current_club_member_count }}</span>
                                         </a>
+                                        {% if sidebar_is_club_admin %}
+                                            <a href="{% url 'clubs:club-invitations' sidebar_current_club.id %}"
+                                               class="si-sub-item {% block nav_invitations_active %}{% endblock %}"
+                                               title="Invite people to {{ sidebar_current_club.name }}">
+                                                <svg width="15"
+                                                     height="15"
+                                                     viewBox="0 0 24 24"
+                                                     fill="none"
+                                                     stroke="currentColor"
+                                                     stroke-width="1.8"
+                                                     stroke-linecap="round"
+                                                     stroke-linejoin="round">
+                                                    <circle cx="9" cy="8" r="3.2" />
+                                                    <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+                                                    <path d="M18 8v6M15 11h6" />
+                                                </svg>
+                                                Invitations
+                                            </a>
+                                        {% endif %}
                                         {% if sidebar_current_financial_year %}
                                             <a href="{% url 'clubs:financial-year-participants' sidebar_current_club.id sidebar_current_financial_year.id %}"
                                                class="si-sub-item {% block nav_participants_active %}{% endblock %}"

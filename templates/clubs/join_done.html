@@ -1,0 +1,7 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Request sent{% endblock %}
+{% block subtitle %}Request sent{% endblock %}
+{% block content %}
+    <div class="si-message si-message-success" role="status">Your request was sent to the admins of {{ club.name }}.</div>
+    <p class="si-auth-text">We will email you once it is approved. You can close this page.</p>
+{% endblock %}

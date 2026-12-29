@@ -1,0 +1,106 @@
+{% extends "clubs/dashboard_base.html" %}
+{% block page_title %}{{ club.name }} — Join request — SavingsInc{% endblock %}
+{% block nav_invitations_active %}active{% endblock %}
+{% block content %}
+    <div class="si-topbar">
+        <div>
+            <h1 class="si-topbar-title">{{ join_request.first_name }} {{ join_request.last_name }}</h1>
+            <p class="si-topbar-subtitle">Asked to join {{ club.name }} on {{ join_request.created_at|date:"M j, Y" }}</p>
+        </div>
+    </div>
+    <a href="{% url 'clubs:club-invitations' club.id %}"
+       class="si-back-link">
+        <svg width="12"
+             height="12"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+        </svg>
+        Back to requests
+    </a>
+    <div class="si-page-body">
+        <div class="si-card mb-3">
+            <div class="si-card-head">
+                <span class="si-card-head-title">Submitted details</span>
+                <span class="si-badge si-badge-gray">{{ join_request.get_status_display }}</span>
+            </div>
+            <div class="si-card-body">
+                <dl class="si-facts">
+                    <div>
+                        <dt>Email</dt>
+                        <dd>
+                            {{ join_request.email }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Phone number</dt>
+                        <dd>
+                            {{ join_request.phone_number }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Gender</dt>
+                        <dd>
+                            {% if join_request.gender == "not_specified" %}
+                                Prefer not to say
+                            {% else %}
+                                {{ join_request.get_gender_display|title }}
+                            {% endif %}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Occupation</dt>
+                        <dd>
+                            {{ join_request.occupation }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Physical address</dt>
+                        <dd>
+                            {{ join_request.physical_address }}
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+        {% if is_pending %}
+            <form method="post" class="si-card si-form-card">
+                {% csrf_token %}
+                {% if existing_member %}
+                    <div class="si-message si-message-error" role="alert">
+                        This email already belongs to a member of the club. Approving keeps their membership as it is.
+                    </div>
+                {% elif existing_account %}
+                    <div class="si-message si-message-error" role="alert">
+                        An account with this email already exists. Approving adds that account to the club and keeps its current profile, not the details above.
+                    </div>
+                {% endif %}
+                <div class="si-form-eyebrow">Membership details</div>
+                <div class="si-form-grid">
+                    {% for field in form %}
+                        <div class="si-field">
+                            <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.errors %}<div class="si-field-error">{{ field.errors|join:", " }}</div>{% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="si-form-actions">
+                    <button type="submit"
+                            name="action"
+                            value="approve"
+                            class="si-btn si-btn-primary">Approve</button>
+                    <button type="submit"
+                            name="action"
+                            value="reject"
+                            class="si-btn si-btn-danger"
+                            formnovalidate>Reject</button>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

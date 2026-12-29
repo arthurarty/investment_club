@@ -1,4 +1,5 @@
 from clubs.models import Club
+from clubs.views.utils import is_club_admin_or_creator
 
 CURRENT_CLUB_SESSION_KEY = "current_club_id"
 
@@ -37,6 +38,9 @@ def current_club(request):
     )
     return {
         "sidebar_current_club": sidebar_current_club,
+        "sidebar_is_club_admin": is_club_admin_or_creator(
+            request, sidebar_current_club
+        ),
         "sidebar_current_club_member_count": sidebar_current_club.members.count(),
         "sidebar_clubs": user_clubs[:10],
         "sidebar_financial_years": financial_years,

@@ -18,6 +18,7 @@ from clubs.forms.club_membership_form import (
 from clubs.models import (
     Club,
     ClubMembership,
+    JoinRequestStatus,
     MembershipCategory,
     MembershipStatus,
 )
@@ -92,6 +93,11 @@ class ClubMemberListView(LoginRequiredMixin, View):
             "page_numbers": page_window(page_obj.number, page_obj.paginator.num_pages),
             "total_members": club.members.count(),
             "is_creator_or_admin": creator_or_admin,
+            "pending_join_count": (
+                club.join_requests.filter(status=JoinRequestStatus.PENDING).count()
+                if creator_or_admin
+                else 0
+            ),
             "search": search,
             "selected_role": role,
             "status": status,

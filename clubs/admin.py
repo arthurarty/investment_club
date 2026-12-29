@@ -2,6 +2,8 @@ from django.contrib import admin
 
 from clubs.models import (
     Club,
+    ClubInvitationLink,
+    ClubJoinRequest,
     ClubMembership,
     FinancialTransaction,
     FinancialYear,
@@ -19,3 +21,5 @@ admin.site.register(FinancialTransaction)
 admin.site.register(FinancialYearContribution)
 admin.site.register(IndividualDue)
 admin.site.register(TransactionCategory)
+admin.site.register(ClubInvitationLink)
+admin.site.register(ClubJoinRequest)
